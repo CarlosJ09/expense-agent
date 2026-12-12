@@ -13,7 +13,14 @@ describe("loadConfig", () => {
       llm: { baseURL: "https://example.com/v1/", apiKey: "test-key", model: "some-model" },
       prices: { inputPer1M: 0, outputPer1M: 0 },
       maxSteps: 15,
+      syncMaxSteps: 40,
+      tokenBudget: 300_000,
       timezone: "America/Santo_Domingo",
+      dbPath: "data/ledger.db",
+      tracesDir: "traces",
+      emailSource: "fixtures",
+      fixturesDir: "evals/fixtures/emails",
+      syncLookbackDays: 30,
     });
   });
 

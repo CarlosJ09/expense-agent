@@ -13,9 +13,13 @@ export interface Tool<S extends z.ZodObject = z.ZodObject> {
   description: string;
   inputSchema: S;
   risk: Risk;
+  /** Max run time before the call fails. Defaults to DEFAULT_TOOL_TIMEOUT_MS; Infinity for tools that wait on a human. */
+  timeoutMs?: number;
   // Declared with method syntax on purpose: method parameters are checked
   // bivariantly, which lets a Tool<SpecificSchema> be stored in a Tool[] list.
   handler(input: z.infer<S>): Promise<unknown>;
+  /** Human-readable summary shown when asking for approval (needs_approval tools). */
+  describeCall?(input: z.infer<S>): string;
 }
 
 /** Identity function that exists only so TypeScript infers the handler's input type from the schema. */

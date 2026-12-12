@@ -2,11 +2,27 @@ import { z } from "zod";
 import type { LlmClient, Message, ToolCall, Usage } from "../llm/client.ts";
 import { estimateCostUsd, type Prices } from "../llm/pricing.ts";
 import type { ToolRegistry } from "../tools/registry.ts";
+import type { TraceWriter } from "../tracing/trace.ts";
+import {
+  type Approver,
+  DEFAULT_TOOL_TIMEOUT_MS,
+  denyAll,
+  isOverBudget,
+  withTimeout,
+} from "./guardrails.ts";
 
-export type StopReason = "done" | "max_steps";
+export type StopReason = "done" | "max_steps" | "budget_exceeded";
 
-/** Emitted as the run progresses. The CLI prints these; Phase 1 tracing will write them to JSONL. */
+/** Everything that happens in a run. Written to the trace and passed to onEvent. */
 export type AgentEvent =
+  | {
+      type: "run_start";
+      task: string;
+      model: string;
+      tools: string[];
+      maxSteps: number;
+      tokenBudget: number;
+    }
   | {
       type: "llm_call";
       step: number;
@@ -16,6 +32,7 @@ export type AgentEvent =
       finishReason: string | null;
       toolCalls: string[];
     }
+  | { type: "approval"; step: number; tool: string; summary: string; approved: boolean }
   | {
       type: "tool_call";
       step: number;
@@ -24,6 +41,14 @@ export type AgentEvent =
       result: string;
       isError: boolean;
       durationMs: number;
+    }
+  | {
+      type: "run_end";
+      stopReason: StopReason;
+      steps: number;
+      inputTokens: number;
+      outputTokens: number;
+      estimatedCostUsd: number;
     };
 
 export interface AgentOptions {
@@ -31,7 +56,11 @@ export interface AgentOptions {
   tools: ToolRegistry;
   systemPrompt: string;
   maxSteps: number;
+  tokenBudget: number;
   prices: Prices;
+  /** Decides needs_approval calls. Defaults to denying everything. */
+  approve?: Approver;
+  trace?: TraceWriter;
   onEvent?: (event: AgentEvent) => void;
 }
 
@@ -43,13 +72,23 @@ export interface AgentResult {
   inputTokens: number;
   outputTokens: number;
   estimatedCostUsd: number;
+  traceFile: string | null;
 }
+
+type Emit = (event: AgentEvent) => void;
 
 /**
  * The agent loop. The model decides which tools to call and when it is done;
- * this function only executes what it asks for and feeds the results back.
+ * this function only executes what it asks for, feeds the results back, and
+ * enforces the guardrails (step limit, token budget, approvals).
  */
 export async function runAgent(task: string, opts: AgentOptions): Promise<AgentResult> {
+  const emit: Emit = (event) => {
+    opts.trace?.write(event);
+    opts.onEvent?.(event);
+  };
+  const approve = opts.approve ?? denyAll;
+
   // The model is stateless: every call receives the whole conversation so far.
   // This array IS the agent's working memory for the run.
   const messages: Message[] = [
@@ -57,15 +96,29 @@ export async function runAgent(task: string, opts: AgentOptions): Promise<AgentR
     { role: "user", content: task },
   ];
   const totals = { inputTokens: 0, outputTokens: 0 };
-  const emit = opts.onEvent ?? (() => {});
 
-  const finish = (answer: string, stopReason: StopReason, steps: number): AgentResult => ({
-    answer,
-    stopReason,
-    steps,
-    ...totals,
-    estimatedCostUsd: estimateCostUsd(totals, opts.prices),
+  emit({
+    type: "run_start",
+    task,
+    model: opts.llm.model,
+    tools: opts.tools.specs().map((spec) => spec.function.name),
+    maxSteps: opts.maxSteps,
+    tokenBudget: opts.tokenBudget,
   });
+
+  const finish = (answer: string, stopReason: StopReason, steps: number): AgentResult => {
+    const result = {
+      answer,
+      stopReason,
+      steps,
+      ...totals,
+      estimatedCostUsd: estimateCostUsd(totals, opts.prices),
+      traceFile: opts.trace?.file ?? null,
+    };
+    const { answer: _answer, traceFile: _traceFile, ...summary } = result;
+    emit({ type: "run_end", ...summary });
+    return result;
+  };
 
   for (let step = 1; step <= opts.maxSteps; step++) {
     const response = await opts.llm.chat(messages, opts.tools.specs());
@@ -81,6 +134,12 @@ export async function runAgent(task: string, opts: AgentOptions): Promise<AgentR
       toolCalls: response.toolCalls.map((call) => call.name),
     });
 
+    // Checked after the call because we only learn the cost once it's spent;
+    // stopping here prevents the NEXT, even bigger call.
+    if (isOverBudget(totals, opts.tokenBudget)) {
+      return finish(response.text ?? "", "budget_exceeded", step);
+    }
+
     // The assistant turn goes into history before any tool results: the API
     // rejects a tool message whose tool_call_id has no matching preceding call.
     messages.push(response.message);
@@ -91,9 +150,10 @@ export async function runAgent(task: string, opts: AgentOptions): Promise<AgentR
     }
 
     // A model may request several tools in one turn; each one needs its own result.
+    // They run one at a time so approvals and ask_user prompts never overlap.
     for (const call of response.toolCalls) {
       const started = performance.now();
-      const { content, isError } = await executeToolCall(call, opts.tools);
+      const { content, isError } = await executeToolCall(call, { ...opts, approve, emit, step });
       emit({
         type: "tool_call",
         step,
@@ -118,9 +178,9 @@ export async function runAgent(task: string, opts: AgentOptions): Promise<AgentR
  */
 export async function executeToolCall(
   call: ToolCall,
-  tools: ToolRegistry,
+  ctx: { tools: ToolRegistry; approve: Approver; emit: Emit; step: number },
 ): Promise<{ content: string; isError: boolean }> {
-  const tool = tools.get(call.name);
+  const tool = ctx.tools.get(call.name);
   if (!tool) return toolError(`Unknown tool "${call.name}".`);
 
   let rawArgs: unknown;
@@ -137,8 +197,22 @@ export async function executeToolCall(
     return toolError(`Invalid arguments:\n${z.prettifyError(parsed.error)}`);
   }
 
+  // The approval gate sits in the loop, not in the tool, so no tool can forget it.
+  if (tool.risk === "needs_approval") {
+    const summary =
+      tool.describeCall?.(parsed.data) ?? `${tool.name}(${JSON.stringify(parsed.data)})`;
+    const approved = await ctx.approve({ toolName: tool.name, args: parsed.data, summary });
+    ctx.emit({ type: "approval", step: ctx.step, tool: tool.name, summary, approved });
+    if (!approved) {
+      return toolError(
+        "Denied by the user. The change was NOT made. Don't retry it unless the user asks again.",
+      );
+    }
+  }
+
   try {
-    const result = await tool.handler(parsed.data);
+    const timeoutMs = tool.timeoutMs ?? DEFAULT_TOOL_TIMEOUT_MS;
+    const result = await withTimeout(tool.handler(parsed.data), timeoutMs, tool.name);
     return { content: JSON.stringify(result ?? null), isError: false };
   } catch (err) {
     return toolError(err instanceof Error ? err.message : String(err));

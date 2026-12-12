@@ -1,57 +1,99 @@
-import { type AgentEvent, runAgent } from "./agent/loop.ts";
-import { SYSTEM_PROMPT } from "./agent/systemPrompt.ts";
+import { parseArgs } from "node:util";
+import type { AgentResult } from "./agent/loop.ts";
+import { runAgent } from "./agent/loop.ts";
+import { createApp } from "./app.ts";
 import { loadConfig } from "./config.ts";
+import { openDb } from "./db/db.ts";
+import { cliHuman } from "./human/cliHuman.ts";
+import { unattendedHuman } from "./human/Human.ts";
 import { createLlmClient } from "./llm/client.ts";
+import { createEmailSource } from "./sources/createEmailSource.ts";
 import { createRegistry } from "./tools/registry.ts";
 import { createGetCurrentDateTool } from "./tools/time.ts";
+import { formatEvent } from "./tracing/format.ts";
 
 const USAGE = `Usage:
-  pnpm agent ping "<question>"   Run the agent with only the get_current_date tool`;
+  pnpm agent sync [--since YYYY-MM-DD] [--unattended]   Read new alert emails into the ledger
+  pnpm agent ask "<question>"                            Ask about your spending
+  pnpm agent review                                      Go through flagged transactions
+  pnpm agent ping "<question>"                           Check the model connection (date tool only)
+
+--unattended: nobody is watching (cron); questions get no answer and approvals are denied.`;
 
 async function main(argv: string[]): Promise<number> {
-  const [command, ...rest] = argv;
-  const question = rest.join(" ").trim();
-  if (command !== "ping" || question === "") {
-    console.error(USAGE);
-    return 1;
-  }
+  const { values, positionals } = parseArgs({
+    args: argv,
+    allowPositionals: true,
+    options: {
+      since: { type: "string" },
+      unattended: { type: "boolean", default: false },
+      help: { type: "boolean", short: "h", default: false },
+    },
+  });
+  const [command, ...rest] = positionals;
+  const text = rest.join(" ").trim();
+  if (values.help || !command) return usage(values.help ? 0 : 1);
 
   loadEnvFileIfPresent();
   const config = loadConfig(process.env);
+  const llm = createLlmClient(config.llm);
+  // Progress goes to stderr so stdout carries only the answer (easy to pipe).
+  const onEvent = (event: Parameters<typeof formatEvent>[0]) => console.error(formatEvent(event));
 
-  const result = await runAgent(question, {
-    llm: createLlmClient(config.llm),
-    tools: createRegistry([createGetCurrentDateTool(config.timezone)]),
-    systemPrompt: SYSTEM_PROMPT,
-    maxSteps: config.maxSteps,
-    prices: config.prices,
-    onEvent: printEvent,
-  });
-
-  console.log(`\n${result.answer}\n`);
-  console.error(
-    `stop=${result.stopReason} steps=${result.steps} ` +
-      `tokens(in=${result.inputTokens}, out=${result.outputTokens}) ` +
-      `cost≈$${result.estimatedCostUsd.toFixed(6)}`,
-  );
-  return result.stopReason === "done" ? 0 : 2;
-}
-
-// Progress goes to stderr so stdout carries only the answer (easy to pipe).
-function printEvent(event: AgentEvent): void {
-  if (event.type === "llm_call") {
-    const usage = event.usage
-      ? `${event.usage.inputTokens}→${event.usage.outputTokens} tok`
-      : "no usage";
-    const wants =
-      event.toolCalls.length > 0 ? `wants: ${event.toolCalls.join(", ")}` : "final answer";
-    console.error(`[step ${event.step}] llm ${event.latencyMs}ms, ${usage}, ${wants}`);
-  } else {
-    const status = event.isError ? "ERROR" : "ok";
-    console.error(
-      `[step ${event.step}]   ${event.name}(${event.args}) ${status} → ${event.result}`,
+  if (command === "ping") {
+    if (!text) return usage(1);
+    return report(
+      await runAgent(text, {
+        llm,
+        tools: createRegistry([createGetCurrentDateTool(config.timezone)]),
+        systemPrompt:
+          "Use the available tools when they help. Answer briefly, in the user's language.",
+        maxSteps: config.maxSteps,
+        tokenBudget: config.tokenBudget,
+        prices: config.prices,
+        onEvent,
+      }),
     );
   }
+
+  const db = openDb(config.dbPath);
+  try {
+    const app = createApp({
+      config,
+      llm,
+      db,
+      source: createEmailSource(config),
+      human: values.unattended ? unattendedHuman : cliHuman,
+      onEvent,
+    });
+    switch (command) {
+      case "sync":
+        return report(await app.sync(values.since ? { since: values.since } : {}));
+      case "ask":
+        return text ? report(await app.ask(text)) : usage(1);
+      case "review":
+        return report(await app.review());
+      default:
+        return usage(1);
+    }
+  } finally {
+    db.close();
+  }
+}
+
+function report(result: AgentResult): number {
+  console.log(`\n${result.answer || "(no answer)"}\n`);
+  if (result.traceFile) console.error(`trace: ${result.traceFile}`);
+  if (result.stopReason !== "done") {
+    console.error(`Stopped early: ${result.stopReason}. Inspect the trace with: pnpm trace`);
+    return 2;
+  }
+  return 0;
+}
+
+function usage(code: number): number {
+  (code === 0 ? console.log : console.error)(USAGE);
+  return code;
 }
 
 // Node 24 can read .env natively, so we don't need the dotenv package.
