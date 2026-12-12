@@ -1,0 +1,7 @@
+{
+  "id": "e19",
+  "from": "Tarjetas Cibao Demo <notificaciones@tarjetascibao.example>",
+  "subject": "Alerta de consumo",
+  "date": "2026-12-02T13:00:00-04:00",
+  "body": "TARJETAS CIBAO DEMO - ALERTA DE CONSUMO\n\nTarjeta: ****8765\nEstablecimiento: COLMADO DON PEPE\nImporte: 640.00 DOP\nFecha y hora: 2026-12-02 12:59\nNo. de referencia: CB-226104\n\nGracias por preferirnos."
+}

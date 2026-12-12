@@ -1,0 +1,7 @@
+{
+  "id": "e02",
+  "from": "Tarjetas Cibao Demo <notificaciones@tarjetascibao.example>",
+  "subject": "Alerta de consumo",
+  "date": "2026-11-03T09:02:00-04:00",
+  "body": "TARJETAS CIBAO DEMO - ALERTA DE CONSUMO\n\nTarjeta: ****8765\nEstablecimiento: CAFETERIA EL GRANO DE ORO\nImporte: 385.00 DOP\nFecha y hora: 2026-11-03 09:01\nNo. de referencia: CB-220931\n\nGracias por preferirnos."
+}

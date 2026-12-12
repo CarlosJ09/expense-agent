@@ -15,7 +15,8 @@
     "lint": "biome check .",
     "format": "biome check --write .",
     "check": "pnpm typecheck && pnpm lint && pnpm test",
-    "trace": "tsx src/tracing/print.ts"
+    "trace": "tsx src/tracing/print.ts",
+    "eval": "tsx evals/run.ts"
   },
   "license": "MIT",
   "dependencies": {

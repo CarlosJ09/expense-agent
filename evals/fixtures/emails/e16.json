@@ -1,0 +1,7 @@
+{
+  "id": "e16",
+  "from": "Banco Ámbar (ficticio) <alertas@bancoambar.example>",
+  "subject": "Alerta de consumo",
+  "date": "2026-11-24T08:30:00-04:00",
+  "body": "Estimado(a) cliente:\n\nLe informamos que se ha realizado una transacción con su tarjeta de crédito terminada en 4321.\n\nTipo: Consumo\nComercio: EDESUR PAGO EN LINEA\nMonto: RD$3,875.00\nFecha: 24/11/2026 08:29\nAutorización: 807012\n\nSi no reconoce esta transacción, comuníquese con nosotros al 809-555-0100.\n\nBanco Ámbar (ficticio). Este es un mensaje automático, favor no responder."
+}

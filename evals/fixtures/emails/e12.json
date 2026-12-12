@@ -1,0 +1,7 @@
+{
+  "id": "e12",
+  "from": "Banco Ámbar (ficticio) <alertas@bancoambar.example>",
+  "subject": "Alerta de consumo internacional",
+  "date": "2026-11-15T16:33:00-04:00",
+  "body": "Estimado(a) cliente:\n\nLe informamos que se ha realizado una transacción con su tarjeta de crédito terminada en 4321.\n\nTipo: Consumo\nComercio: MEGAMART ONLINE\nMonto: US$89.40\nFecha: 15/11/2026 16:32\nAutorización: 806118\n\nSi no reconoce esta transacción, comuníquese con nosotros al 809-555-0100.\n\nBanco Ámbar (ficticio). Este es un mensaje automático, favor no responder."
+}

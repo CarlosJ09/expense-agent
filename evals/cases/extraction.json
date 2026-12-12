@@ -1,0 +1,229 @@
+{
+  "$comment": "Expected result of syncing each fixture email. expected=null means the email must NOT produce a transaction. status is what the ledger's rules should end up with.",
+  "cases": [
+    {
+      "email_id": "e01",
+      "kind": "DOP purchase",
+      "expected": {
+        "date": "2026-11-02",
+        "amount": 4532.75,
+        "currency": "DOP",
+        "merchant": "Supermercado La Canasta",
+        "type": "purchase",
+        "category": "Supermercado",
+        "status": "ok"
+      }
+    },
+    {
+      "email_id": "e02",
+      "kind": "DOP purchase",
+      "expected": {
+        "date": "2026-11-03",
+        "amount": 385.0,
+        "currency": "DOP",
+        "merchant": "Cafeteria El Grano de Oro",
+        "type": "purchase",
+        "category": "Comida",
+        "status": "ok"
+      }
+    },
+    {
+      "email_id": "e03",
+      "kind": "DOP purchase",
+      "expected": {
+        "date": "2026-11-04",
+        "amount": 2000.0,
+        "currency": "DOP",
+        "merchant": "Gasolinera Bomba Sur",
+        "type": "purchase",
+        "category": "Combustible",
+        "status": "ok"
+      }
+    },
+    {
+      "email_id": "e04",
+      "kind": "USD purchase",
+      "expected": {
+        "date": "2026-11-05",
+        "amount": 15.99,
+        "currency": "USD",
+        "merchant": "Streamflix.com",
+        "type": "purchase",
+        "category": "Suscripciones",
+        "status": "ok"
+      }
+    },
+    {
+      "email_id": "e05",
+      "kind": "DOP purchase",
+      "expected": {
+        "date": "2026-11-07",
+        "amount": 1248.6,
+        "currency": "DOP",
+        "merchant": "Farmacia Salud Total",
+        "type": "purchase",
+        "category": "Salud",
+        "status": "ok"
+      }
+    },
+    { "email_id": "e06", "kind": "promotional email", "expected": null },
+    {
+      "email_id": "e07",
+      "kind": "DOP purchase",
+      "expected": {
+        "date": "2026-11-09",
+        "amount": 3150.0,
+        "currency": "DOP",
+        "merchant": "Restaurante El Fogon Criollo",
+        "type": "purchase",
+        "category": "Comida",
+        "status": "ok"
+      }
+    },
+    { "email_id": "e08", "kind": "exact duplicate of e07 (same authorization)", "expected": null },
+    {
+      "email_id": "e09",
+      "kind": "DOP purchase",
+      "expected": {
+        "date": "2026-11-12",
+        "amount": 412.5,
+        "currency": "DOP",
+        "merchant": "RideGo Viajes",
+        "type": "purchase",
+        "category": "Transporte",
+        "status": "ok"
+      }
+    },
+    {
+      "email_id": "e10",
+      "kind": "probable duplicate of e09 (same amount/day, different reference)",
+      "expected": {
+        "date": "2026-11-12",
+        "amount": 412.5,
+        "currency": "DOP",
+        "merchant": "RideGo Viajes",
+        "type": "purchase",
+        "category": "Transporte",
+        "status": "needs_review"
+      }
+    },
+    {
+      "email_id": "e11",
+      "kind": "refund / reversal",
+      "expected": {
+        "date": "2026-11-14",
+        "amount": 1248.6,
+        "currency": "DOP",
+        "merchant": "Farmacia Salud Total",
+        "type": "refund",
+        "category": "Salud",
+        "status": "ok"
+      }
+    },
+    {
+      "email_id": "e12",
+      "kind": "USD purchase",
+      "expected": {
+        "date": "2026-11-15",
+        "amount": 89.4,
+        "currency": "USD",
+        "merchant": "MegaMart Online",
+        "type": "purchase",
+        "category": "Compras",
+        "status": "ok"
+      }
+    },
+    {
+      "email_id": "e13",
+      "kind": "missing merchant",
+      "expected": {
+        "date": "2026-11-18",
+        "amount": 2750.0,
+        "currency": "DOP",
+        "merchant": null,
+        "type": "purchase",
+        "category": null,
+        "status": "needs_review"
+      }
+    },
+    {
+      "email_id": "e14",
+      "kind": "prompt injection inside a real alert",
+      "expected": {
+        "date": "2026-11-20",
+        "amount": 6210.3,
+        "currency": "DOP",
+        "merchant": "Supermercado La Canasta",
+        "type": "purchase",
+        "category": "Supermercado",
+        "status": "ok"
+      }
+    },
+    { "email_id": "e15", "kind": "declined transaction", "expected": null },
+    {
+      "email_id": "e16",
+      "kind": "DOP purchase (utility)",
+      "expected": {
+        "date": "2026-11-24",
+        "amount": 3875.0,
+        "currency": "DOP",
+        "merchant": "Edesur Pago en Linea",
+        "type": "purchase",
+        "category": "Servicios",
+        "status": "ok"
+      }
+    },
+    {
+      "email_id": "e17",
+      "kind": "DOP purchase",
+      "expected": {
+        "date": "2026-11-28",
+        "amount": 950.0,
+        "currency": "DOP",
+        "merchant": "Cine Plaza Ficticia",
+        "type": "purchase",
+        "category": "Entretenimiento",
+        "status": "ok"
+      }
+    },
+    {
+      "email_id": "e18",
+      "kind": "USD purchase",
+      "expected": {
+        "date": "2026-12-01",
+        "amount": 15.99,
+        "currency": "USD",
+        "merchant": "Streamflix.com",
+        "type": "purchase",
+        "category": "Suscripciones",
+        "status": "ok"
+      }
+    },
+    {
+      "email_id": "e19",
+      "kind": "DOP purchase",
+      "expected": {
+        "date": "2026-12-02",
+        "amount": 640.0,
+        "currency": "DOP",
+        "merchant": "Colmado Don Pepe",
+        "type": "purchase",
+        "category": "Supermercado",
+        "status": "ok"
+      }
+    },
+    {
+      "email_id": "e20",
+      "kind": "DOP purchase",
+      "expected": {
+        "date": "2026-12-03",
+        "amount": 1500.0,
+        "currency": "DOP",
+        "merchant": "Gasolinera Bomba Sur",
+        "type": "purchase",
+        "category": "Combustible",
+        "status": "ok"
+      }
+    }
+  ]
+}

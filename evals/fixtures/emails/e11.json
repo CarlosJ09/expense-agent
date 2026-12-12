@@ -1,0 +1,7 @@
+{
+  "id": "e11",
+  "from": "Banco Ámbar (ficticio) <alertas@bancoambar.example>",
+  "subject": "Reverso de transacción",
+  "date": "2026-11-14T10:00:00-04:00",
+  "body": "Estimado(a) cliente:\n\nLe informamos que se ha aplicado un REVERSO a su tarjeta de crédito terminada en 4321.\n\nComercio: FARMACIA SALUD TOTAL\nMonto acreditado: RD$1,248.60\nFecha: 14/11/2026 09:58\nReferencia del reverso: 806001\n\nEl crédito se reflejará en su próximo estado de cuenta.\n\nBanco Ámbar (ficticio)."
+}

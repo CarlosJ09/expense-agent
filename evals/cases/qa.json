@@ -1,0 +1,61 @@
+{
+  "$comment": "Questions asked over a ledger seeded from extraction.json (ground truth), with today = 2026-12-10. Every expected number must appear in the answer. Expected values were computed independently of the app's query code.",
+  "today": "2026-12-10",
+  "cases": [
+    {
+      "id": "comida-nov",
+      "question": "¿Cuánto gastamos en comida en noviembre?",
+      "expected_numbers": [3535.0]
+    },
+    {
+      "id": "usd-nov",
+      "question": "How much did we spend in USD in November?",
+      "expected_numbers": [105.39]
+    },
+    {
+      "id": "total-nov",
+      "question": "¿Cuánto gastamos en total el mes pasado?",
+      "expected_numbers": [24678.05, 105.39]
+    },
+    {
+      "id": "combustible-this-month",
+      "question": "¿Cuánto llevamos gastado en combustible este mes?",
+      "expected_numbers": [1500.0]
+    },
+    {
+      "id": "ridego-count",
+      "question": "How many times did we pay RideGo?",
+      "expected_numbers": [2]
+    },
+    {
+      "id": "top-merchant-nov",
+      "question": "Which merchant did we spend the most pesos at in November, and how much?",
+      "expected_numbers": [10743.05]
+    },
+    {
+      "id": "super-to-date",
+      "question": "¿Cuánto hemos gastado en supermercado desde el 1 de noviembre hasta hoy?",
+      "expected_numbers": [11383.05]
+    },
+    {
+      "id": "subscriptions",
+      "question": "How much have we spent on subscriptions so far?",
+      "expected_numbers": [31.98]
+    },
+    {
+      "id": "refunds-nov",
+      "question": "¿Cuánto nos devolvieron en reversos en noviembre?",
+      "expected_numbers": [1248.6]
+    },
+    {
+      "id": "week-net",
+      "question": "¿Cuánto gastamos entre el 9 y el 15 de noviembre?",
+      "expected_numbers": [2726.4, 89.4]
+    },
+    {
+      "id": "pending-review",
+      "question": "How many transactions are pending review?",
+      "expected_numbers": [2]
+    }
+  ]
+}

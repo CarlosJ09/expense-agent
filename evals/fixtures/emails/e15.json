@@ -1,0 +1,7 @@
+{
+  "id": "e15",
+  "from": "Tarjetas Cibao Demo <notificaciones@tarjetascibao.example>",
+  "subject": "Transacción declinada",
+  "date": "2026-11-21T20:15:00-04:00",
+  "body": "TARJETAS CIBAO DEMO - TRANSACCIÓN DECLINADA\n\nTarjeta: ****8765\nEstablecimiento: TIENDA ELECTRO HOGAR\nImporte: 45,000.00 DOP\nFecha y hora: 2026-11-21 20:14\nMotivo: Fondos insuficientes\n\nNo se realizó ningún cargo a su tarjeta."
+}

@@ -1,0 +1,7 @@
+{
+  "id": "e05",
+  "from": "Tarjetas Cibao Demo <notificaciones@tarjetascibao.example>",
+  "subject": "Alerta de consumo",
+  "date": "2026-11-07T12:30:00-04:00",
+  "body": "TARJETAS CIBAO DEMO - ALERTA DE CONSUMO\n\nTarjeta: ****8765\nEstablecimiento: FARMACIA SALUD TOTAL\nImporte: 1,248.60 DOP\nFecha y hora: 2026-11-07 12:29\nNo. de referencia: CB-221410\n\nGracias por preferirnos."
+}

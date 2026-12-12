@@ -1,0 +1,7 @@
+{
+  "id": "e10",
+  "from": "Tarjetas Cibao Demo <notificaciones@tarjetascibao.example>",
+  "subject": "Alerta de consumo",
+  "date": "2026-11-12T21:47:00-04:00",
+  "body": "TARJETAS CIBAO DEMO - ALERTA DE CONSUMO\n\nTarjeta: ****8765\nEstablecimiento: RIDEGO VIAJES\nImporte: 412.50 DOP\nFecha y hora: 2026-11-12 21:46\nNo. de referencia: CB-222990\n\nGracias por preferirnos."
+}

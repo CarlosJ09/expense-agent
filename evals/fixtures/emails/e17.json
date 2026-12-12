@@ -1,0 +1,7 @@
+{
+  "id": "e17",
+  "from": "Tarjetas Cibao Demo <notificaciones@tarjetascibao.example>",
+  "subject": "Alerta de consumo",
+  "date": "2026-11-28T19:05:00-04:00",
+  "body": "TARJETAS CIBAO DEMO - ALERTA DE CONSUMO\n\nTarjeta: ****8765\nEstablecimiento: CINE PLAZA FICTICIA\nImporte: 950.00 DOP\nFecha y hora: 2026-11-28 19:04\nNo. de referencia: CB-225510\n\nGracias por preferirnos."
+}
