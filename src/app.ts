@@ -35,8 +35,13 @@ export interface AppDeps {
  * Wires everything together and exposes the three things the agent does.
  * The CLI, the Telegram bot and the evals are all thin layers over this.
  */
+export interface RunOptions {
+  /** Who answers ask_user and approvals for this run. Defaults to AppDeps.human. */
+  human?: Human;
+}
+
 export function createApp(deps: AppDeps) {
-  const { config, human } = deps;
+  const { config } = deps;
   const now = deps.now ?? (() => new Date());
   const ledger = createLedger(deps.db, now);
   const today = () => isoDateIn(now(), config.timezone);
@@ -46,21 +51,32 @@ export function createApp(deps: AppDeps) {
   const queryTransactions = createQueryTransactionsTool(ledger);
   const listNeedsReview = createListNeedsReviewTool(ledger);
   const updateTransaction = createUpdateTransactionTool(ledger);
-  const askUser = createAskUserTool(human);
 
   // Least privilege: each command only gets the tools it needs. Sync reads
   // untrusted emails, so it gets no tool that can change existing data at all;
   // even a successful prompt injection has nothing dangerous to call.
+  // ask_user is built per run because each chat has its own human on the other end.
   const toolsets = {
-    sync: [searchEmails, getEmail, saveTransaction, ignoreEmail],
-    ask: [queryTransactions, listNeedsReview, updateTransaction, askUser],
-    review: [listNeedsReview, queryTransactions, getEmail, updateTransaction, askUser],
-  } satisfies Record<string, Tool[]>;
+    sync: (): Tool[] => [searchEmails, getEmail, saveTransaction, ignoreEmail],
+    ask: (human: Human): Tool[] => [
+      queryTransactions,
+      listNeedsReview,
+      updateTransaction,
+      createAskUserTool(human),
+    ],
+    review: (human: Human): Tool[] => [
+      listNeedsReview,
+      queryTransactions,
+      getEmail,
+      updateTransaction,
+      createAskUserTool(human),
+    ],
+  };
 
-  function run(label: keyof typeof toolsets, task: string, maxSteps: number) {
+  function run(label: keyof typeof toolsets, task: string, maxSteps: number, human: Human) {
     return runAgent(task, {
       llm: deps.llm,
-      tools: createRegistry(toolsets[label]),
+      tools: createRegistry(toolsets[label](human)),
       systemPrompt: buildSystemPrompt({ today: today(), timezone: config.timezone }),
       maxSteps,
       tokenBudget: config.tokenBudget,
@@ -75,13 +91,16 @@ export function createApp(deps: AppDeps) {
     ledger,
 
     /** Reads new alert emails into the ledger. */
-    async sync(opts: { since?: string } = {}): Promise<AgentResult & { since: string }> {
+    async sync(
+      opts: RunOptions & { since?: string } = {},
+    ): Promise<AgentResult & { since: string }> {
       const startedOn = today();
       const since =
         opts.since ??
         ledger.getSyncState(LAST_SYNCED_KEY) ??
         addDays(startedOn, -config.syncLookbackDays);
-      const result = await run("sync", tasks.sync(since), config.syncMaxSteps);
+      const human = opts.human ?? deps.human;
+      const result = await run("sync", tasks.sync(since), config.syncMaxSteps, human);
       // Only move the cursor after a complete run, so an interrupted sync retries
       // the same window. Re-reading is cheap: processed emails are filtered out.
       if (result.stopReason === "done") ledger.setSyncState(LAST_SYNCED_KEY, startedOn);
@@ -89,13 +108,13 @@ export function createApp(deps: AppDeps) {
     },
 
     /** Answers a free-form question about spending. */
-    ask(question: string): Promise<AgentResult> {
-      return run("ask", question, config.maxSteps);
+    ask(question: string, opts: RunOptions = {}): Promise<AgentResult> {
+      return run("ask", question, config.maxSteps, opts.human ?? deps.human);
     },
 
     /** Walks the user through flagged transactions. */
-    review(): Promise<AgentResult> {
-      return run("review", tasks.review(), config.maxSteps);
+    review(opts: RunOptions = {}): Promise<AgentResult> {
+      return run("review", tasks.review(), config.maxSteps, opts.human ?? deps.human);
     },
   };
 }

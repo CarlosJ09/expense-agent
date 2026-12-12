@@ -16,7 +16,8 @@
     "format": "biome check --write .",
     "check": "pnpm typecheck && pnpm lint && pnpm test",
     "trace": "tsx src/tracing/print.ts",
-    "eval": "tsx evals/run.ts"
+    "eval": "tsx evals/run.ts",
+    "bot": "tsx src/telegram/main.ts"
   },
   "license": "MIT",
   "dependencies": {

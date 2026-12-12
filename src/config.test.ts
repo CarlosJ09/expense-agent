@@ -22,6 +22,7 @@ describe("loadConfig", () => {
       fixturesDir: "evals/fixtures/emails",
       syncLookbackDays: 30,
       gmail: null,
+      telegram: null,
     });
   });
 
@@ -35,5 +36,22 @@ describe("loadConfig", () => {
   it("fails with a readable message naming the bad variable", () => {
     expect(() => loadConfig({ ...validEnv, LLM_API_KEY: "" })).toThrow(/LLM_API_KEY/);
     expect(() => loadConfig({ ...validEnv, MAX_STEPS: "zero" })).toThrow(/MAX_STEPS/);
+  });
+
+  it("parses Telegram ids and defaults notifications to the allowed users", () => {
+    const config = loadConfig({
+      ...validEnv,
+      TELEGRAM_BOT_TOKEN: "t",
+      TELEGRAM_ALLOWED_USER_IDS: "111, 222",
+    });
+
+    expect(config.telegram).toEqual({
+      token: "t",
+      allowedUserIds: [111, 222],
+      notifyChatIds: [111, 222],
+    });
+    expect(() => loadConfig({ ...validEnv, TELEGRAM_ALLOWED_USER_IDS: "abc" })).toThrow(
+      /TELEGRAM_ALLOWED_USER_IDS/,
+    );
   });
 });

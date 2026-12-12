@@ -2,7 +2,7 @@ import { parseArgs } from "node:util";
 import type { AgentResult } from "./agent/loop.ts";
 import { runAgent } from "./agent/loop.ts";
 import { createApp } from "./app.ts";
-import { loadConfig } from "./config.ts";
+import { type Config, loadConfig } from "./config.ts";
 import { openDb } from "./db/db.ts";
 import { cliHuman } from "./human/cliHuman.ts";
 import { unattendedHuman } from "./human/Human.ts";
@@ -10,19 +10,22 @@ import { createLlmClient } from "./llm/client.ts";
 import { createEmailSource } from "./sources/createEmailSource.ts";
 import type { EmailSource } from "./sources/EmailSource.ts";
 import { authorizeGmail } from "./sources/gmailAuth.ts";
+import { createTelegramApi } from "./telegram/api.ts";
 import { createRegistry } from "./tools/registry.ts";
 import { createGetCurrentDateTool } from "./tools/time.ts";
 import { formatEvent } from "./tracing/format.ts";
 
 const USAGE = `Usage:
-  pnpm agent sync [--since YYYY-MM-DD] [--unattended]   Read new alert emails into the ledger
+  pnpm agent sync [--since YYYY-MM-DD] [--unattended] [--notify]
+                                                         Read new alert emails into the ledger
   pnpm agent ask "<question>"                            Ask about your spending
   pnpm agent review                                      Go through flagged transactions
   pnpm agent ping "<question>"                           Check the model connection (date tool only)
   pnpm agent gmail-auth                                  One-time Gmail consent (read-only)
   pnpm agent emails [--since YYYY-MM-DD] [--show <id>]   List alert emails locally; no model involved
 
---unattended: nobody is watching (cron); questions get no answer and approvals are denied.`;
+--unattended: nobody is watching (cron); questions get no answer and approvals are denied.
+--notify:     send the sync summary to the Telegram chats in TELEGRAM_NOTIFY_CHAT_IDS.`;
 
 async function main(argv: string[]): Promise<number> {
   const { values, positionals } = parseArgs({
@@ -32,6 +35,7 @@ async function main(argv: string[]): Promise<number> {
       since: { type: "string" },
       show: { type: "string" },
       unattended: { type: "boolean", default: false },
+      notify: { type: "boolean", default: false },
       help: { type: "boolean", short: "h", default: false },
     },
   });
@@ -91,8 +95,13 @@ async function main(argv: string[]): Promise<number> {
       onEvent,
     });
     switch (command) {
-      case "sync":
-        return report(await app.sync(values.since ? { since: values.since } : {}));
+      case "sync": {
+        const result = await app.sync(values.since ? { since: values.since } : {});
+        // Report first so the summary reaches the log even if Telegram is down.
+        const code = report(result);
+        if (values.notify) await notifySync(config, result, app.ledger.listNeedsReview().length);
+        return code;
+      }
       case "ask":
         return text ? report(await app.ask(text)) : usage(1);
       case "review":
@@ -118,6 +127,20 @@ async function listEmails(source: EmailSource, since = "2000-01-01", show?: stri
     console.log(`${email.id}  ${email.date}  ${email.from}  ${email.subject}`);
   }
   return 0;
+}
+
+/** Sends the scheduled sync's summary to Telegram so both users see it without asking. */
+async function notifySync(config: Config, result: AgentResult, pendingReview: number) {
+  if (!config.telegram) throw new Error("--notify needs TELEGRAM_BOT_TOKEN in .env");
+  const api = createTelegramApi(config.telegram.token);
+  const lines = [`🗓️ Sincronización diaria\n\n${result.answer || "(sin resumen)"}`];
+  if (result.stopReason !== "done")
+    lines.push(`⚠️ Se detuvo antes de terminar (${result.stopReason}).`);
+  if (pendingReview > 0)
+    lines.push(`🔎 ${pendingReview} transacción(es) por revisar: envía /review`);
+  for (const chatId of config.telegram.notifyChatIds) {
+    await api.sendMessage(chatId, lines.join("\n\n"));
+  }
 }
 
 function report(result: AgentResult): number {

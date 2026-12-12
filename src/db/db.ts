@@ -19,6 +19,8 @@ export function openDb(path: string): DatabaseSync {
   db.exec("PRAGMA foreign_keys = ON;");
   // WAL lets the Telegram bot read while a scheduled sync writes.
   if (path !== ":memory:") db.exec("PRAGMA journal_mode = WAL;");
+  // If the bot and a cron sync write at the same moment, wait instead of failing.
+  db.exec("PRAGMA busy_timeout = 5000;");
   db.exec(SCHEMA);
 
   const seed = db.prepare("INSERT OR IGNORE INTO categories (name) VALUES (?)");

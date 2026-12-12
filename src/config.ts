@@ -1,6 +1,24 @@
 import { z } from "zod";
 import { DEFAULT_MAX_STEPS, DEFAULT_TOKEN_BUDGET } from "./agent/guardrails.ts";
 
+const idList = z
+  .string()
+  .default("")
+  .transform((value) =>
+    value
+      .split(",")
+      .map((id) => id.trim())
+      .filter(Boolean),
+  )
+  .pipe(
+    z.array(
+      z
+        .string()
+        .regex(/^-?\d+$/, "must be numeric ids")
+        .transform(Number),
+    ),
+  );
+
 // Every setting the app reads from the environment lives here, validated once at
 // startup. A typo in .env then fails loudly with a clear message instead of
 // surfacing later as a confusing 401 or NaN cost.
@@ -38,6 +56,12 @@ const EnvSchema = z.object({
     .enum(["true", "false"])
     .default("false")
     .transform((v) => v === "true"),
+
+  TELEGRAM_BOT_TOKEN: z.string().optional(),
+  /** Comma-separated Telegram user ids allowed to use the bot. */
+  TELEGRAM_ALLOWED_USER_IDS: idList,
+  /** Chats that receive scheduled-sync summaries. Defaults to the allowed users' private chats. */
+  TELEGRAM_NOTIFY_CHAT_IDS: idList,
 });
 
 const GmailRequired = ["GMAIL_CLIENT_ID", "GMAIL_CLIENT_SECRET", "GMAIL_SENDERS"] as const;
@@ -55,6 +79,7 @@ export interface Config {
   fixturesDir: string;
   syncLookbackDays: number;
   gmail: { clientId: string; clientSecret: string; senders: string[]; tokenPath: string } | null;
+  telegram: { token: string; allowedUserIds: number[]; notifyChatIds: number[] } | null;
 }
 
 // Takes the env as a parameter (instead of reading process.env directly) so
@@ -104,5 +129,15 @@ export function loadConfig(env: NodeJS.ProcessEnv): Config {
     fixturesDir: e.FIXTURES_DIR,
     syncLookbackDays: e.SYNC_LOOKBACK_DAYS,
     gmail,
+    telegram: e.TELEGRAM_BOT_TOKEN
+      ? {
+          token: e.TELEGRAM_BOT_TOKEN,
+          allowedUserIds: e.TELEGRAM_ALLOWED_USER_IDS,
+          notifyChatIds:
+            e.TELEGRAM_NOTIFY_CHAT_IDS.length > 0
+              ? e.TELEGRAM_NOTIFY_CHAT_IDS
+              : e.TELEGRAM_ALLOWED_USER_IDS,
+        }
+      : null,
   };
 }
