@@ -21,6 +21,7 @@ describe("loadConfig", () => {
       emailSource: "fixtures",
       fixturesDir: "evals/fixtures/emails",
       syncLookbackDays: 30,
+      gmail: null,
     });
   });
 

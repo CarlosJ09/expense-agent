@@ -8,6 +8,8 @@ import { cliHuman } from "./human/cliHuman.ts";
 import { unattendedHuman } from "./human/Human.ts";
 import { createLlmClient } from "./llm/client.ts";
 import { createEmailSource } from "./sources/createEmailSource.ts";
+import type { EmailSource } from "./sources/EmailSource.ts";
+import { authorizeGmail } from "./sources/gmailAuth.ts";
 import { createRegistry } from "./tools/registry.ts";
 import { createGetCurrentDateTool } from "./tools/time.ts";
 import { formatEvent } from "./tracing/format.ts";
@@ -17,6 +19,8 @@ const USAGE = `Usage:
   pnpm agent ask "<question>"                            Ask about your spending
   pnpm agent review                                      Go through flagged transactions
   pnpm agent ping "<question>"                           Check the model connection (date tool only)
+  pnpm agent gmail-auth                                  One-time Gmail consent (read-only)
+  pnpm agent emails [--since YYYY-MM-DD] [--show <id>]   List alert emails locally; no model involved
 
 --unattended: nobody is watching (cron); questions get no answer and approvals are denied.`;
 
@@ -26,6 +30,7 @@ async function main(argv: string[]): Promise<number> {
     allowPositionals: true,
     options: {
       since: { type: "string" },
+      show: { type: "string" },
       unattended: { type: "boolean", default: false },
       help: { type: "boolean", short: "h", default: false },
     },
@@ -35,6 +40,25 @@ async function main(argv: string[]): Promise<number> {
   if (values.help || !command) return usage(values.help ? 0 : 1);
 
   loadEnvFileIfPresent();
+
+  // These two never send anything to the model, so the real-data guard doesn't apply.
+  if (command === "gmail-auth" || command === "emails") {
+    // Placeholders let these run before any model is configured.
+    const config = loadConfig({
+      LLM_BASE_URL: "http://unused.invalid",
+      LLM_API_KEY: "unused",
+      LLM_MODEL: "unused",
+      ...process.env,
+      ALLOW_REAL_DATA: "true",
+    });
+    if (command === "emails")
+      return listEmails(createEmailSource(config), values.since, values.show);
+    if (!config.gmail)
+      throw new Error("Set GMAIL_CLIENT_ID, GMAIL_CLIENT_SECRET and GMAIL_SENDERS first.");
+    await authorizeGmail(config.gmail, config.gmail.tokenPath);
+    return 0;
+  }
+
   const config = loadConfig(process.env);
   const llm = createLlmClient(config.llm);
   // Progress goes to stderr so stdout carries only the answer (easy to pipe).
@@ -79,6 +103,21 @@ async function main(argv: string[]): Promise<number> {
   } finally {
     db.close();
   }
+}
+
+async function listEmails(source: EmailSource, since = "2000-01-01", show?: string) {
+  if (show) {
+    const email = await source.get(show);
+    if (!email) throw new Error(`No email with id ${show}`);
+    console.log(
+      `From: ${email.from}\nSubject: ${email.subject}\nDate: ${email.date}\n\n${email.body}`,
+    );
+    return 0;
+  }
+  for (const email of await source.search({ since, limit: 50 })) {
+    console.log(`${email.id}  ${email.date}  ${email.from}  ${email.subject}`);
+  }
+  return 0;
 }
 
 function report(result: AgentResult): number {

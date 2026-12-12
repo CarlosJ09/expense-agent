@@ -24,7 +24,23 @@ const EnvSchema = z.object({
   FIXTURES_DIR: z.string().default("evals/fixtures/emails"),
   /** How far back the first sync looks when there is no previous sync. */
   SYNC_LOOKBACK_DAYS: z.coerce.number().int().positive().default(30),
+
+  GMAIL_CLIENT_ID: z.string().optional(),
+  GMAIL_CLIENT_SECRET: z.string().optional(),
+  /** Comma-separated sender addresses of the bank alerts. Nothing else is ever read. */
+  GMAIL_SENDERS: z.string().optional(),
+  GMAIL_TOKEN_PATH: z.string().default("data/gmail-token.json"),
+  /**
+   * Explicit confirmation that the configured model is on a tier that does not
+   * train on your data. Required before real emails are sent to it.
+   */
+  ALLOW_REAL_DATA: z
+    .enum(["true", "false"])
+    .default("false")
+    .transform((v) => v === "true"),
 });
+
+const GmailRequired = ["GMAIL_CLIENT_ID", "GMAIL_CLIENT_SECRET", "GMAIL_SENDERS"] as const;
 
 export interface Config {
   llm: { baseURL: string; apiKey: string; model: string };
@@ -38,6 +54,7 @@ export interface Config {
   emailSource: "fixtures" | "gmail";
   fixturesDir: string;
   syncLookbackDays: number;
+  gmail: { clientId: string; clientSecret: string; senders: string[]; tokenPath: string } | null;
 }
 
 // Takes the env as a parameter (instead of reading process.env directly) so
@@ -48,6 +65,32 @@ export function loadConfig(env: NodeJS.ProcessEnv): Config {
     throw new Error(`Invalid configuration:\n${z.prettifyError(parsed.error)}`);
   }
   const e = parsed.data;
+
+  // Privacy rule from the spec: real bank emails never go to a free tier.
+  if (e.EMAIL_SOURCE === "gmail") {
+    const missing = GmailRequired.filter((key) => !e[key]);
+    if (missing.length > 0) {
+      throw new Error(`Invalid configuration: EMAIL_SOURCE=gmail needs ${missing.join(", ")}`);
+    }
+    if (!e.ALLOW_REAL_DATA) {
+      throw new Error(
+        "Refusing to send real emails to the model: set ALLOW_REAL_DATA=true only after " +
+          "switching LLM_* to a paid tier that does not use your data for training.",
+      );
+    }
+  }
+  const gmail =
+    e.GMAIL_CLIENT_ID && e.GMAIL_CLIENT_SECRET && e.GMAIL_SENDERS
+      ? {
+          clientId: e.GMAIL_CLIENT_ID,
+          clientSecret: e.GMAIL_CLIENT_SECRET,
+          senders: e.GMAIL_SENDERS.split(",")
+            .map((s) => s.trim())
+            .filter(Boolean),
+          tokenPath: e.GMAIL_TOKEN_PATH,
+        }
+      : null;
+
   return {
     llm: { baseURL: e.LLM_BASE_URL, apiKey: e.LLM_API_KEY, model: e.LLM_MODEL },
     prices: { inputPer1M: e.PRICE_INPUT_PER_1M, outputPer1M: e.PRICE_OUTPUT_PER_1M },
@@ -60,5 +103,6 @@ export function loadConfig(env: NodeJS.ProcessEnv): Config {
     emailSource: e.EMAIL_SOURCE,
     fixturesDir: e.FIXTURES_DIR,
     syncLookbackDays: e.SYNC_LOOKBACK_DAYS,
+    gmail,
   };
 }
